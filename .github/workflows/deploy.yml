@@ -167,8 +167,9 @@ jobs:
             ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
 
 
+ 
   # ==========================================
-  # STAGE 5: DEPLOY ON AWS EC2
+  # STAGE 5: DEPLOY IMAGE DIRECTLY ON EC2
   # ==========================================
 
   deploy:
@@ -177,14 +178,33 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
+      # Download the same image built by the runner
+      - name: Download Docker Image Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: node-docker-image
+          path: ./image
+
+      # Transfer Docker image archive to EC2
+      - name: Copy Docker Image to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "image/image.tar"
+          target: "/tmp/"
+          strip_components: 1
+          overwrite: true
+
+      # Load image and deploy container on EC2
       - name: Deploy Application on EC2
         uses: appleboy/ssh-action@v1.2.2
 
         env:
-          AWS_REGION: ${{ env.AWS_REGION }}
-          ECR_REGISTRY: ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
-          ECR_REPOSITORY: ${{ env.ECR_REPOSITORY }}
           IMAGE_TAG: ${{ github.sha }}
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
           CONTAINER_NAME: ${{ env.CONTAINER_NAME }}
           CONTAINER_PORT: ${{ env.CONTAINER_PORT }}
           HOST_PORT: ${{ env.HOST_PORT }}
@@ -194,7 +214,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
 
-          envs: AWS_REGION,ECR_REGISTRY,ECR_REPOSITORY,IMAGE_TAG,CONTAINER_NAME,CONTAINER_PORT,HOST_PORT
+          envs: IMAGE_TAG,IMAGE_NAME,CONTAINER_NAME,CONTAINER_PORT,HOST_PORT
 
           script: |
             set -e
@@ -202,6 +222,18 @@ jobs:
             echo "=================================="
             echo "Starting EC2 Deployment"
             echo "=================================="
+
+            IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+
+            echo "Docker Image: $IMAGE"
+
+            echo "Loading Docker Image..."
+
+            docker load -i /tmp/image.tar
+
+            echo "Verifying Docker Image..."
+
+            docker image inspect "$IMAGE"
 
             echo "Removing old container if exists..."
 
@@ -219,7 +251,27 @@ jobs:
             echo "Waiting for application startup..."
 
             sleep 5
-            
+
+            echo "Checking container status..."
+
+            docker inspect \
+              --format='{{.State.Status}}' \
+              "$CONTAINER_NAME"
+
+            echo "Checking application health..."
+
+            curl --fail \
+              "http://localhost:$HOST_PORT/health"
+
+            echo ""
+            echo "Container logs:"
+
+            docker logs --tail 30 "$CONTAINER_NAME"
+
+            echo "Cleaning up transferred image archive..."
+
+            rm -f /tmp/image.tar
+
             echo "=================================="
             echo "Deployment Completed Successfully"
             echo "=================================="
