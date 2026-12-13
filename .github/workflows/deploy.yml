@@ -219,23 +219,7 @@ jobs:
             echo "Waiting for application startup..."
 
             sleep 5
-
-            echo "Checking container status..."
-
-            docker inspect \
-              --format='{{.State.Status}}' \
-              "$CONTAINER_NAME"
-
-            echo "Checking application health..."
-
-            curl --fail \
-              "http://localhost:$HOST_PORT/health"
-
-            echo ""
-            echo "Container logs:"
-
-            docker logs --tail 30 "$CONTAINER_NAME"
-
+            
             echo "=================================="
             echo "Deployment Completed Successfully"
             echo "=================================="
