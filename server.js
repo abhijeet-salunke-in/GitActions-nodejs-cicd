@@ -1,3 +1,4 @@
+
 const http = require("node:http");
 const os = require("node:os");
 
@@ -12,11 +13,41 @@ const POD_NAME = process.env.HOSTNAME || os.hostname();
 // ==========================================
 
 let tasks = [
-  { id: 1, text: "Complete the Node.js CI/CD pipeline", completed: true },
-  { id: 2, text: "Configure Helm chart for Kubernetes", completed: true },
-  { id: 3, text: "Connect GitHub Actions with Argo CD", completed: false },
-  { id: 4, text: "Implement Trivy security scanning", completed: false },
-  { id: 5, text: "Deploy the application on Amazon EKS", completed: false }
+  {
+    id: 1,
+    title: "Review project proposal",
+    completed: true,
+    dueDate: "Today",
+    priority: "Low"
+  },
+  {
+    id: 2,
+    title: "Reply to client emails",
+    completed: true,
+    dueDate: "Today",
+    priority: "Medium"
+  },
+  {
+    id: 3,
+    title: "Update design system documentation",
+    completed: true,
+    dueDate: "Yesterday",
+    priority: "High"
+  },
+  {
+    id: 4,
+    title: "Prepare presentation slides for team meeting",
+    completed: false,
+    dueDate: "Tomorrow",
+    priority: "High"
+  },
+  {
+    id: 5,
+    title: "Schedule weekly sync with marketing",
+    completed: false,
+    dueDate: "Dec 15",
+    priority: "Medium"
+  }
 ];
 
 let nextId = 6;
@@ -60,16 +91,22 @@ function sendJSON(res, status, data) {
 }
 
 function validateTask(data) {
+  const validPriorities = ["Low", "Medium", "High"];
+
   return (
     data &&
-    typeof data.text === "string" &&
-    data.text.trim().length > 0 &&
-    data.text.trim().length <= 500
+    typeof data.title === "string" &&
+    data.title.trim().length > 0 &&
+    data.title.trim().length <= 200 &&
+    typeof data.completed === "boolean" &&
+    typeof data.dueDate === "string" &&
+    data.dueDate.trim().length > 0 &&
+    validPriorities.includes(data.priority)
   );
 }
 
 // ==========================================
-// HTML TODO DASHBOARD
+// HTML DASHBOARD
 // ==========================================
 
 const html = `<!DOCTYPE html>
@@ -78,7 +115,7 @@ const html = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Node.js Todo Taskflow</title>
+<title>My Tasks | Taskflow</title>
 
 <style>
 * {
@@ -87,239 +124,294 @@ const html = `<!DOCTYPE html>
 
 body {
   margin: 0;
+  min-height: 100vh;
   padding: 35px 18px;
-  background: #0b1120;
-  color: #f8fafc;
-  font-family: system-ui, sans-serif;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 .container {
-  max-width: 850px;
-  margin: auto;
+  max-width: 780px;
+  margin: 35px auto;
+}
+
+.dashboard {
+  background: #ffffff;
+  padding: 28px 22px;
+  border-radius: 15px;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.10);
 }
 
 .header {
-  text-align: center;
-  margin-bottom: 28px;
-}
-
-.badge {
-  display: inline-block;
-  background: #064e3b;
-  color: #6ee7b7;
-  padding: 6px 14px;
-  border-radius: 30px;
-  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
 }
 
 h1 {
-  margin: 14px 0 5px;
-  font-size: 30px;
-}
-
-.subtitle {
-  color: #94a3b8;
-  font-size: 14px;
-}
-
-.env-bar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 9px;
-  margin: 22px 0 30px;
-}
-
-.pill {
-  background: #1e293b;
-  border: 1px solid #334155;
-  padding: 7px 12px;
-  border-radius: 8px;
-  color: #cbd5e1;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-.pill b {
-  color: #38bdf8;
-}
-
-.card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 12px;
-  padding: 22px;
-  margin-bottom: 20px;
-}
-
-.card h2 {
-  margin-top: 0;
-  font-size: 19px;
-}
-
-.task-form {
-  display: flex;
-  gap: 10px;
-}
-
-input {
-  min-width: 0;
-  flex: 1;
-  padding: 12px;
-  background: #0f172a;
-  border: 1px solid #475569;
-  border-radius: 7px;
-  color: white;
-  outline: none;
-}
-
-input:focus {
-  border-color: #38bdf8;
-}
-
-button {
-  border: 0;
-  border-radius: 7px;
-  padding: 10px 15px;
-  cursor: pointer;
-  font-weight: 600;
-  color: white;
-}
-
-button:hover {
-  opacity: .85;
-}
-
-.primary {
-  background: #2563eb;
-}
-
-.edit {
-  background: #d97706;
-}
-
-.delete {
-  background: #dc2626;
-}
-
-.cancel {
-  background: #475569;
-}
-
-.task-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.task-header h2 {
   margin: 0;
+  font-size: 25px;
+  color: #111827;
+}
+
+.progress-area {
+  min-width: 170px;
+  text-align: right;
 }
 
 .progress-text {
-  color: #94a3b8;
-  font-size: 12px;
+  font-size: 13px;
+  color: #64748b;
+  margin-bottom: 7px;
 }
 
 .progress-track {
   height: 7px;
-  background: #334155;
+  background: #e2e8f0;
   border-radius: 20px;
   overflow: hidden;
-  margin-bottom: 20px;
 }
 
 .progress-bar {
   height: 100%;
-  width: 0%;
+  width: 0;
   background: #3b82f6;
-  transition: width .3s;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.environment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 22px;
+}
+
+.env-pill {
+  background: #f1f5f9;
+  color: #475569;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.env-pill b {
+  color: #0284c7;
+}
+
+.add-form {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.task-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+}
+
+.task-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+.add-button {
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 0 20px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-button:hover {
+  background: #1d4ed8;
+}
+
+.options {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.options select,
+.options input {
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  color: #475569;
+  background: white;
+  font-size: 12px;
+}
+
+.section-title {
+  font-size: 17px;
+  margin: 0 0 12px;
 }
 
 .task-list {
-  display: flex;
-  flex-direction: column;
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
-.task {
+.task-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 3px;
-  border-bottom: 1px solid #334155;
+  gap: 10px;
+  min-height: 50px;
+  padding: 11px 5px;
+  border-bottom: 1px solid #e5e7eb;
 }
 
-.task:last-child {
+.task-item:last-child {
   border-bottom: none;
 }
 
-.task-checkbox {
-  flex: none;
+.task-check {
   width: 17px;
   height: 17px;
-  accent-color: #3b82f6;
+  flex-shrink: 0;
   cursor: pointer;
+  accent-color: #2563eb;
 }
 
-.task-text {
+.task-title {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: 13px;
+  color: #334155;
 }
 
-.task.completed .task-text {
-  color: #64748b;
+.task-title.completed {
   text-decoration: line-through;
+  color: #94a3b8;
 }
 
-.actions {
+.task-meta {
   display: flex;
+  align-items: center;
   gap: 7px;
+  flex-shrink: 0;
 }
 
-.actions button {
-  padding: 7px 10px;
-  font-size: 12px;
+.due-date {
+  background: #f1f5f9;
+  color: #475569;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.priority {
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.priority.Low {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.priority.Medium {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.priority.High {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.action-button {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 17px;
+  padding: 4px;
+}
+
+.action-button:hover {
+  color: #2563eb;
+}
+
+.delete-button:hover {
+  color: #dc2626;
 }
 
 .empty {
   text-align: center;
   color: #94a3b8;
-  padding: 25px 0;
+  padding: 35px 10px;
+  font-size: 13px;
 }
 
 .message {
-  color: #6ee7b7;
-  margin-top: 12px;
-  font-size: 13px;
   min-height: 18px;
+  margin: 10px 0;
+  font-size: 12px;
+  color: #059669;
 }
 
 .footer {
   text-align: center;
-  color: #64748b;
-  font-size: 12px;
-  margin-top: 25px;
+  margin-top: 22px;
+  color: #94a3b8;
+  font-size: 11px;
 }
 
-@media (max-width: 550px) {
-  .task-form {
+@media (max-width: 600px) {
+  .container {
+    margin: 10px auto;
+  }
+
+  .dashboard {
+    padding: 20px 13px;
+  }
+
+  .header {
+    align-items: flex-start;
     flex-direction: column;
   }
 
-  .task {
+  .progress-area {
+    width: 100%;
+    text-align: left;
+  }
+
+  .add-form {
+    flex-direction: column;
+  }
+
+  .add-button {
+    padding: 12px;
+  }
+
+  .task-item {
     flex-wrap: wrap;
   }
 
-  .actions {
-    margin-left: 29px;
+  .task-title {
+    flex-basis: calc(100% - 35px);
   }
 
-  h1 {
-    font-size: 25px;
+  .task-meta {
+    margin-left: 27px;
   }
 }
 </style>
@@ -329,112 +421,248 @@ button:hover {
 
 <div class="container">
 
-  <header class="header">
-    <span class="badge">● GITOPS PIPELINE ACTIVE</span>
+  <main class="dashboard">
 
-    <h1>My Tasks</h1>
+    <header class="header">
+      <h1>My Tasks</h1>
 
-    <div class="subtitle">
-      Node.js 22 · Docker · GitHub Actions · Amazon EKS · Argo CD
+      <div class="progress-area">
+        <div class="progress-text" id="progress-text">
+          0 of 0 completed
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="environment">
+      <div class="env-pill"><b>POD:</b> ${POD_NAME}</div>
+      <div class="env-pill"><b>VERSION:</b> v${APP_VERSION}</div>
+      <div class="env-pill"><b>SHA:</b> ${IMAGE_TAG.slice(0, 7)}</div>
+      <div class="env-pill"><b>REGISTRY:</b> ${REGISTRY}</div>
     </div>
-  </header>
 
-  <div class="env-bar">
-    <div class="pill"><b>POD:</b> ${POD_NAME}</div>
-    <div class="pill"><b>VERSION:</b> v${APP_VERSION}</div>
-    <div class="pill"><b>SHA TAG:</b> ${IMAGE_TAG.slice(0, 7)}</div>
-    <div class="pill"><b>REGISTRY:</b> ${REGISTRY}</div>
-  </div>
-
-  <section class="card">
-    <h2 id="form-title">Add a New Task</h2>
-
-    <form id="task-form" class="task-form">
+    <form class="add-form" id="task-form">
       <input
+        class="task-input"
         id="task-input"
         type="text"
+        maxlength="200"
         placeholder="Add a new task..."
-        maxlength="500"
+        autocomplete="off"
         required
       >
 
-      <button type="submit" class="primary" id="submit-btn">
+      <button class="add-button" type="submit" id="submit-button">
         + Add
-      </button>
-
-      <button
-        type="button"
-        class="cancel"
-        id="cancel-btn"
-        hidden
-      >
-        Cancel
       </button>
     </form>
 
+    <div class="options">
+      <input type="date" id="due-date" aria-label="Due date">
+
+      <select id="priority" aria-label="Task priority">
+        <option value="Low">Low priority</option>
+        <option value="Medium" selected>Medium priority</option>
+        <option value="High">High priority</option>
+      </select>
+    </div>
+
     <div class="message" id="message"></div>
-  </section>
 
-  <section class="card">
+    <h2 class="section-title">Your Tasks</h2>
 
-    <div class="task-header">
-      <h2>My Tasks</h2>
-      <span class="progress-text" id="progress-text">
-        0 of 0 completed
-      </span>
+    <ul class="task-list" id="task-list"></ul>
+
+    <div class="footer">
+      Taskflow · Node.js · Docker · Kubernetes · GitOps
     </div>
 
-    <div class="progress-track">
-      <div class="progress-bar" id="progress-bar"></div>
-    </div>
-
-    <div class="task-list" id="task-list"></div>
-
-  </section>
-
-  <div class="footer">
-    Powered by Node.js · Deployed using GitHub Actions and Argo CD
-  </div>
+  </main>
 
 </div>
 
 <script>
 const form = document.getElementById("task-form");
-const input = document.getElementById("task-input");
-const list = document.getElementById("task-list");
+const taskInput = document.getElementById("task-input");
+const taskList = document.getElementById("task-list");
+const dueDateInput = document.getElementById("due-date");
+const priorityInput = document.getElementById("priority");
+const submitButton = document.getElementById("submit-button");
 const message = document.getElementById("message");
-const submitBtn = document.getElementById("submit-btn");
-const cancelBtn = document.getElementById("cancel-btn");
 
 let editingId = null;
 
 // ==========================================
-// READ: LOAD ALL TASKS
+// DATE HELPERS
+// ==========================================
+
+function getToday() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return year + "-" + month + "-" + day;
+}
+
+function formatDate(dateValue) {
+  if (dateValue === "Today" || dateValue === "Yesterday" ||
+      dateValue === "Tomorrow") {
+    return dateValue;
+  }
+
+  const date = new Date(dateValue + "T00:00:00");
+
+  if (Number.isNaN(date.getTime())) {
+    return dateValue;
+  }
+
+  const today = new Date(getToday() + "T00:00:00");
+  const difference = Math.round(
+    (date.getTime() - today.getTime()) / 86400000
+  );
+
+  if (difference === 0) return "Today";
+  if (difference === -1) return "Yesterday";
+  if (difference === 1) return "Tomorrow";
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric"
+  });
+}
+
+dueDateInput.value = getToday();
+
+// ==========================================
+// MESSAGE
+// ==========================================
+
+function showMessage(text, isError) {
+  message.textContent = text;
+  message.style.color = isError ? "#dc2626" : "#059669";
+}
+
+// ==========================================
+// API REQUEST HELPER
+// ==========================================
+
+async function apiRequest(url, options) {
+  const response = await fetch(url, options || {});
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+
+  return data;
+}
+
+// ==========================================
+// READ ALL TASKS
 // ==========================================
 
 async function loadTasks() {
   try {
-    const response = await fetch("/api/tasks");
-    const tasks = await response.json();
+    const data = await apiRequest("/api/tasks");
 
-    if (!response.ok) {
-      throw new Error("Unable to fetch tasks");
-    }
-
-    renderTasks(tasks);
+    renderTasks(data);
+    updateProgress(data);
 
   } catch (error) {
-    message.textContent = "Unable to load tasks. Please refresh.";
+    showMessage(error.message, true);
   }
 }
 
 // ==========================================
-// RENDER TASKS AND PROGRESS
+// RENDER TASKS
 // ==========================================
 
 function renderTasks(tasks) {
-  list.innerHTML = "";
+  taskList.innerHTML = "";
 
+  if (tasks.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = "No tasks yet. Add your first task!";
+    taskList.appendChild(empty);
+    return;
+  }
+
+  tasks.forEach(task => {
+    const item = document.createElement("li");
+    item.className = "task-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "task-check";
+    checkbox.checked = task.completed;
+    checkbox.setAttribute("aria-label", "Mark task completed");
+
+    checkbox.addEventListener("change", () => {
+      toggleTask(task);
+    });
+
+    const title = document.createElement("span");
+    title.className = "task-title";
+    title.textContent = task.title;
+
+    if (task.completed) {
+      title.classList.add("completed");
+    }
+
+    const meta = document.createElement("div");
+    meta.className = "task-meta";
+
+    const dueDate = document.createElement("span");
+    dueDate.className = "due-date";
+    dueDate.textContent = "▦ Due: " + formatDate(task.dueDate);
+
+    const priority = document.createElement("span");
+    priority.className = "priority " + task.priority;
+    priority.textContent = task.priority;
+
+    const editButton = document.createElement("button");
+    editButton.className = "action-button";
+    editButton.textContent = "✎";
+    editButton.title = "Edit task";
+    editButton.setAttribute("aria-label", "Edit task");
+
+    editButton.addEventListener("click", () => {
+      editTask(task);
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "action-button delete-button";
+    deleteButton.textContent = "♧";
+    deleteButton.title = "Delete task";
+    deleteButton.setAttribute("aria-label", "Delete task");
+
+    deleteButton.addEventListener("click", () => {
+      deleteTask(task.id);
+    });
+
+    meta.appendChild(dueDate);
+    meta.appendChild(priority);
+    meta.appendChild(editButton);
+    meta.appendChild(deleteButton);
+
+    item.appendChild(checkbox);
+    item.appendChild(title);
+    item.appendChild(meta);
+
+    taskList.appendChild(item);
+  });
+}
+
+// ==========================================
+// PROGRESS BAR
+// ==========================================
+
+function updateProgress(tasks) {
   const total = tasks.length;
   const completed = tasks.filter(task => task.completed).length;
 
@@ -447,156 +675,117 @@ function renderTasks(tasks) {
 
   document.getElementById("progress-bar").style.width =
     percentage + "%";
-
-  if (total === 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = "No tasks yet. Add your first task!";
-    list.appendChild(empty);
-    return;
-  }
-
-  tasks.forEach(task => {
-    const row = document.createElement("div");
-    row.className = task.completed ? "task completed" : "task";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.className = "task-checkbox";
-    checkbox.checked = task.completed;
-    checkbox.setAttribute("aria-label", "Mark task completed");
-
-    checkbox.addEventListener("change", () => {
-      updateTaskStatus(task.id, checkbox.checked);
-    });
-
-    const text = document.createElement("span");
-    text.className = "task-text";
-    text.textContent = task.text;
-
-    const actions = document.createElement("div");
-    actions.className = "actions";
-
-    const editButton = document.createElement("button");
-    editButton.className = "edit";
-    editButton.textContent = "Edit";
-
-    editButton.addEventListener("click", () => {
-      startEditing(task);
-    });
-
-    const deleteButton = document.createElement("button");
-    deleteButton.className = "delete";
-    deleteButton.textContent = "Delete";
-
-    deleteButton.addEventListener("click", () => {
-      deleteTask(task.id);
-    });
-
-    actions.appendChild(editButton);
-    actions.appendChild(deleteButton);
-
-    row.appendChild(checkbox);
-    row.appendChild(text);
-    row.appendChild(actions);
-
-    list.appendChild(row);
-  });
 }
 
 // ==========================================
-// CREATE AND UPDATE TASK
+// CREATE TASK
 // ==========================================
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const text = input.value.trim();
+  const task = {
+    title: taskInput.value.trim(),
+    completed: false,
+    dueDate: dueDateInput.value,
+    priority: priorityInput.value
+  };
 
-  if (!text) {
-    message.textContent = "Please enter a task.";
+  if (!task.title) {
+    showMessage("Please enter a task.", true);
     return;
   }
 
-  const url = editingId
-    ? "/api/tasks/" + editingId
-    : "/api/tasks";
-
-  const method = editingId ? "PUT" : "POST";
+  if (!task.dueDate) {
+    showMessage("Please select a due date.", true);
+    return;
+  }
 
   try {
-    const response = await fetch(url, {
-      method,
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ text })
-    });
+    if (editingId !== null) {
+      await apiRequest("/api/tasks/" + editingId, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ...task,
+          completed: currentEditingCompleted
+        })
+      });
 
-    const result = await response.json();
+      showMessage("Task updated successfully!", false);
 
-    if (!response.ok) {
-      message.textContent = result.error || "Operation failed.";
-      return;
+    } else {
+      await apiRequest("/api/tasks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(task)
+      });
+
+      showMessage("Task added successfully!", false);
     }
-
-    message.textContent = editingId
-      ? "Task updated successfully!"
-      : "Task added successfully!";
 
     resetForm();
     await loadTasks();
 
   } catch (error) {
-    message.textContent = "Server error. Please try again.";
+    showMessage(error.message, true);
   }
 });
+
+let currentEditingCompleted = false;
 
 // ==========================================
 // EDIT TASK
 // ==========================================
 
-function startEditing(task) {
+function editTask(task) {
   editingId = task.id;
-  input.value = task.text;
+  currentEditingCompleted = task.completed;
 
-  document.getElementById("form-title").textContent = "Update Task";
-  submitBtn.textContent = "Update Task";
-  cancelBtn.hidden = false;
+  taskInput.value = task.title;
 
-  input.focus();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  dueDateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)
+    ? task.dueDate
+    : getToday();
+
+  priorityInput.value = task.priority;
+
+  submitButton.textContent = "Update";
+
+  showMessage("Editing task #" + task.id, false);
+
+  taskInput.focus();
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
 // ==========================================
-// UPDATE TASK COMPLETION STATUS
+// TOGGLE TASK COMPLETION
 // ==========================================
 
-async function updateTaskStatus(id, completed) {
+async function toggleTask(task) {
   try {
-    const response = await fetch("/api/tasks/" + id, {
-      method: "PATCH",
+    await apiRequest("/api/tasks/" + task.id, {
+      method: "PUT",
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ completed })
+      body: JSON.stringify({
+        ...task,
+        completed: !task.completed
+      })
     });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Unable to update task");
-    }
-
-    message.textContent = completed
-      ? "Task marked as completed!"
-      : "Task marked as pending!";
 
     await loadTasks();
 
   } catch (error) {
-    message.textContent = error.message;
-    await loadTasks();
+    showMessage(error.message, true);
   }
 }
 
@@ -610,26 +799,20 @@ async function deleteTask(id) {
   }
 
   try {
-    const response = await fetch("/api/tasks/" + id, {
+    await apiRequest("/api/tasks/" + id, {
       method: "DELETE"
     });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Unable to delete task");
-    }
-
-    message.textContent = "Task deleted successfully!";
 
     if (editingId === id) {
       resetForm();
     }
 
+    showMessage("Task deleted successfully!", false);
+
     await loadTasks();
 
   } catch (error) {
-    message.textContent = error.message;
+    showMessage(error.message, true);
   }
 }
 
@@ -639,18 +822,20 @@ async function deleteTask(id) {
 
 function resetForm() {
   form.reset();
+
   editingId = null;
+  currentEditingCompleted = false;
 
-  document.getElementById("form-title").textContent =
-    "Add a New Task";
+  dueDateInput.value = getToday();
+  priorityInput.value = "Medium";
 
-  submitBtn.textContent = "+ Add";
-  cancelBtn.hidden = true;
+  submitButton.textContent = "+ Add";
 }
 
-cancelBtn.addEventListener("click", resetForm);
+// ==========================================
+// INITIAL LOAD
+// ==========================================
 
-// Load tasks when dashboard opens
 loadTasks();
 </script>
 
@@ -658,12 +843,15 @@ loadTasks();
 </html>`;
 
 // ==========================================
-// HTTP SERVER AND TASK API
+// HTTP SERVER AND REST API
 // ==========================================
 
 function createServer() {
   return http.createServer(async (req, res) => {
-    const pathname = new URL(req.url, "http://localhost").pathname;
+    const pathname = new URL(
+      req.url || "/",
+      "http://localhost"
+    ).pathname;
 
     try {
 
@@ -690,14 +878,16 @@ function createServer() {
 
         if (!validateTask(data)) {
           return sendJSON(res, 400, {
-            error: "A valid task sentence is required (maximum 500 characters)."
+            error: "Valid task title, due date and priority are required."
           });
         }
 
         const task = {
           id: nextId++,
-          text: data.text.trim(),
-          completed: false
+          title: data.title.trim(),
+          completed: false,
+          dueDate: data.dueDate,
+          priority: data.priority
         };
 
         tasks.push(task);
@@ -705,15 +895,17 @@ function createServer() {
         return sendJSON(res, 201, task);
       }
 
-      // TASK ROUTES BY ID
-      const match = pathname.match(/^\/api\/tasks\/(\d+)$/);
+      // TASK-SPECIFIC ROUTES
+      const taskPrefix = "/api/tasks/";
+      const taskIdText = pathname.startsWith(taskPrefix)
+        ? pathname.slice(taskPrefix.length)
+        : "";
 
-      if (match) {
-        const id = Number(match[1]);
-
+      if (taskIdText && /^[0-9]+$/.test(taskIdText)) {
+        const id = Number(taskIdText);
         const index = tasks.findIndex(task => task.id === id);
 
-        // READ SINGLE TASK
+        // FIND TASK
         if (req.method === "GET") {
           if (index === -1) {
             return sendJSON(res, 404, {
@@ -724,7 +916,7 @@ function createServer() {
           return sendJSON(res, 200, tasks[index]);
         }
 
-        // UPDATE TASK TEXT
+        // UPDATE TASK
         if (req.method === "PUT") {
           if (index === -1) {
             return sendJSON(res, 404, {
@@ -736,32 +928,17 @@ function createServer() {
 
           if (!validateTask(data)) {
             return sendJSON(res, 400, {
-              error: "A valid task sentence is required."
+              error: "Valid task title, due date and priority are required."
             });
           }
 
-          tasks[index].text = data.text.trim();
-
-          return sendJSON(res, 200, tasks[index]);
-        }
-
-        // UPDATE COMPLETION STATUS
-        if (req.method === "PATCH") {
-          if (index === -1) {
-            return sendJSON(res, 404, {
-              error: "Task not found."
-            });
-          }
-
-          const data = await readBody(req);
-
-          if (typeof data.completed !== "boolean") {
-            return sendJSON(res, 400, {
-              error: "Completed must be true or false."
-            });
-          }
-
-          tasks[index].completed = data.completed;
+          tasks[index] = {
+            id,
+            title: data.title.trim(),
+            completed: data.completed,
+            dueDate: data.dueDate,
+            priority: data.priority
+          };
 
           return sendJSON(res, 200, tasks[index]);
         }
@@ -800,13 +977,15 @@ function createServer() {
     } catch (error) {
       const status =
         error.message === "Invalid JSON" ||
-          error.message === "Request body too large"
+        error.message === "Request body too large"
           ? 400
           : 500;
 
-      return sendJSON(res, status, {
-        error: error.message || "Internal server error."
-      });
+      if (!res.headersSent && !res.destroyed) {
+        return sendJSON(res, status, {
+          error: error.message || "Internal server error."
+        });
+      }
     }
   });
 }
