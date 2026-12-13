@@ -748,7 +748,8 @@ function editTask(task) {
 
   taskInput.value = task.title;
 
-  dueDateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)
+  
+dueDateInput.value = /^\\d{4}-\\d{2}-\\d{2}$/.test(task.dueDate)
     ? task.dueDate
     : getToday();
 
@@ -977,7 +978,7 @@ function createServer() {
     } catch (error) {
       const status =
         error.message === "Invalid JSON" ||
-        error.message === "Request body too large"
+          error.message === "Request body too large"
           ? 400
           : 500;
 
