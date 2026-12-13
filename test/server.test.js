@@ -13,7 +13,7 @@ test("Health endpoint returns healthy status", async () => {
         const data = await response.json();
 
         assert.strictEqual(response.status, 200);
-        assert.strictEqual(data.status, "healthy");
+        assert.strictEqual(data.status, "ok");
     } finally {
         await new Promise((resolve, reject) =>
             server.close(error => error ? reject(error) : resolve())

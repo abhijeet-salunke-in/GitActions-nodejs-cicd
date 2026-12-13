@@ -17,7 +17,8 @@ export default [
         module: "readonly",
         fetch: "readonly",
         setTimeout: "readonly",
-        clearTimeout: "readonly"
+        clearTimeout: "readonly",
+        test: "readonly"
       }
     }
   }
