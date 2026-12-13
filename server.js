@@ -1,4 +1,3 @@
-
 const http = require("node:http");
 const os = require("node:os");
 
@@ -489,7 +488,7 @@ function createServer() {
     }
 
     // FIND STUDENT BY ID
-    const match = pathname.match(/^\\/api\\/students\\/(\\d+)$/);
+    const match = pathname.match(/^\/api\/students\/(\d+)$/);
 
     if (match) {
       const id = Number(match[1]);
