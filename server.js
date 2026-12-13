@@ -1,4 +1,3 @@
-
 const http = require("node:http");
 const os = require("node:os");
 
@@ -9,22 +8,23 @@ const REGISTRY = process.env.REGISTRY || "Docker Hub (Multi-Registry Sync)";
 const POD_NAME = process.env.HOSTNAME || os.hostname();
 
 // ==========================================
-// IN-MEMORY STUDENT STORAGE
+// IN-MEMORY TASK STORAGE
 // ==========================================
 
-let students = [
-  { id: 1, name: "Rahul Sharma", email: "rahul@gmail.com", course: "BCA" },
-  { id: 2, name: "Priya Patil", email: "priya@gmail.com", course: "BBA" },
-  { id: 3, name: "Amit Verma", email: "amit@gmail.com", course: "BCA" }
+let tasks = [
+  { id: 1, text: "Complete the Node.js CI/CD pipeline", completed: true },
+  { id: 2, text: "Configure Helm chart for Kubernetes", completed: true },
+  { id: 3, text: "Connect GitHub Actions with Argo CD", completed: false },
+  { id: 4, text: "Implement Trivy security scanning", completed: false },
+  { id: 5, text: "Deploy the application on Amazon EKS", completed: false }
 ];
 
-let nextId = 4;
+let nextId = 6;
 
 // ==========================================
 // HELPER FUNCTIONS
 // ==========================================
 
-// Read request body
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -50,30 +50,26 @@ function readBody(req) {
   });
 }
 
-// Send JSON response
 function sendJSON(res, status, data) {
   res.writeHead(status, {
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store"
   });
 
   res.end(JSON.stringify(data));
 }
 
-// Validate student data
-function validateStudent(data) {
+function validateTask(data) {
   return (
     data &&
-    typeof data.name === "string" &&
-    typeof data.email === "string" &&
-    typeof data.course === "string" &&
-    data.name.trim() &&
-    data.email.trim() &&
-    data.course.trim()
+    typeof data.text === "string" &&
+    data.text.trim().length > 0 &&
+    data.text.trim().length <= 500
   );
 }
 
 // ==========================================
-// HTML DASHBOARD
+// HTML TODO DASHBOARD
 // ==========================================
 
 const html = `<!DOCTYPE html>
@@ -82,7 +78,7 @@ const html = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Student Management System</title>
+<title>Node.js Todo Taskflow</title>
 
 <style>
 * {
@@ -91,14 +87,14 @@ const html = `<!DOCTYPE html>
 
 body {
   margin: 0;
-  padding: 30px 18px;
+  padding: 35px 18px;
   background: #0b1120;
   color: #f8fafc;
   font-family: system-ui, sans-serif;
 }
 
 .container {
-  max-width: 1000px;
+  max-width: 850px;
   margin: auto;
 }
 
@@ -118,6 +114,7 @@ body {
 
 h1 {
   margin: 14px 0 5px;
+  font-size: 30px;
 }
 
 .subtitle {
@@ -129,7 +126,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   margin: 22px 0 30px;
 }
 
@@ -139,7 +136,8 @@ h1 {
   padding: 7px 12px;
   border-radius: 8px;
   color: #cbd5e1;
-  font-size: 12px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .pill b {
@@ -151,7 +149,7 @@ h1 {
   border: 1px solid #334155;
   border-radius: 12px;
   padding: 22px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 
 .card h2 {
@@ -159,14 +157,14 @@ h1 {
   font-size: 19px;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px;
+.task-form {
+  display: flex;
+  gap: 10px;
 }
 
 input {
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   padding: 12px;
   background: #0f172a;
   border: 1px solid #475569;
@@ -188,6 +186,10 @@ button {
   color: white;
 }
 
+button:hover {
+  opacity: .85;
+}
+
 .primary {
   background: #2563eb;
 }
@@ -200,46 +202,100 @@ button {
   background: #dc2626;
 }
 
-button:hover {
-  opacity: .85;
+.cancel {
+  background: #475569;
+}
+
+.task-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.task-header h2 {
+  margin: 0;
+}
+
+.progress-text {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.progress-track {
+  height: 7px;
+  background: #334155;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #3b82f6;
+  transition: width .3s;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 3px;
+  border-bottom: 1px solid #334155;
+}
+
+.task:last-child {
+  border-bottom: none;
+}
+
+.task-checkbox {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+.task-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.task.completed .task-text {
+  color: #64748b;
+  text-decoration: line-through;
 }
 
 .actions {
   display: flex;
-  gap: 8px;
+  gap: 7px;
 }
 
-.table-wrapper {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 550px;
-}
-
-th, td {
-  text-align: left;
-  padding: 14px 12px;
-  border-bottom: 1px solid #334155;
-  font-size: 13px;
-}
-
-th {
-  color: #38bdf8;
+.actions button {
+  padding: 7px 10px;
+  font-size: 12px;
 }
 
 .empty {
-  color: #94a3b8;
   text-align: center;
-  padding: 25px;
+  color: #94a3b8;
+  padding: 25px 0;
 }
 
 .message {
   color: #6ee7b7;
   margin-top: 12px;
   font-size: 13px;
+  min-height: 18px;
 }
 
 .footer {
@@ -247,6 +303,24 @@ th {
   color: #64748b;
   font-size: 12px;
   margin-top: 25px;
+}
+
+@media (max-width: 550px) {
+  .task-form {
+    flex-direction: column;
+  }
+
+  .task {
+    flex-wrap: wrap;
+  }
+
+  .actions {
+    margin-left: 29px;
+  }
+
+  h1 {
+    font-size: 25px;
+  }
 }
 </style>
 </head>
@@ -257,10 +331,11 @@ th {
 
   <header class="header">
     <span class="badge">● GITOPS PIPELINE ACTIVE</span>
-    <h1>Student Management System</h1>
+
+    <h1>My Tasks</h1>
 
     <div class="subtitle">
-      Node.js 22 · Docker · GitHub Actions · AWS EC2
+      Node.js 22 · Docker · GitHub Actions · Amazon EKS · Argo CD
     </div>
   </header>
 
@@ -272,164 +347,180 @@ th {
   </div>
 
   <section class="card">
-    <h2 id="form-title">Add New Student</h2>
+    <h2 id="form-title">Add a New Task</h2>
 
-    <form id="student-form">
-      <div class="form-grid">
-        <input id="name" placeholder="Student Name" required>
+    <form id="task-form" class="task-form">
+      <input
+        id="task-input"
+        type="text"
+        placeholder="Add a new task..."
+        maxlength="500"
+        required
+      >
 
-        <input
-          id="email"
-          type="email"
-          placeholder="Email Address"
-          required
-        >
+      <button type="submit" class="primary" id="submit-btn">
+        + Add
+      </button>
 
-        <input
-          id="course"
-          placeholder="Course (e.g. BCA)"
-          required
-        >
-
-        <button type="submit" class="primary" id="submit-btn">
-          Add Student
-        </button>
-      </div>
+      <button
+        type="button"
+        class="cancel"
+        id="cancel-btn"
+        hidden
+      >
+        Cancel
+      </button>
     </form>
 
     <div class="message" id="message"></div>
   </section>
 
   <section class="card">
-    <h2>Student Records</h2>
 
-    <div class="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Course</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-
-        <tbody id="student-list"></tbody>
-      </table>
+    <div class="task-header">
+      <h2>My Tasks</h2>
+      <span class="progress-text" id="progress-text">
+        0 of 0 completed
+      </span>
     </div>
+
+    <div class="progress-track">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <div class="task-list" id="task-list"></div>
+
   </section>
 
   <div class="footer">
-    Powered by Node.js · Deployed using GitHub Actions CI/CD
+    Powered by Node.js · Deployed using GitHub Actions and Argo CD
   </div>
 
 </div>
 
 <script>
-const form = document.getElementById("student-form");
-const list = document.getElementById("student-list");
+const form = document.getElementById("task-form");
+const input = document.getElementById("task-input");
+const list = document.getElementById("task-list");
 const message = document.getElementById("message");
+const submitBtn = document.getElementById("submit-btn");
+const cancelBtn = document.getElementById("cancel-btn");
 
 let editingId = null;
 
 // ==========================================
-// READ: GET ALL STUDENTS
+// READ: LOAD ALL TASKS
 // ==========================================
 
-async function loadStudents() {
+async function loadTasks() {
   try {
-    const response = await fetch("/api/students");
-    const data = await response.json();
+    const response = await fetch("/api/tasks");
+    const tasks = await response.json();
 
     if (!response.ok) {
-      throw new Error("Unable to fetch students");
+      throw new Error("Unable to fetch tasks");
     }
 
-    list.innerHTML = "";
-
-    if (data.length === 0) {
-      const row = document.createElement("tr");
-      const cell = document.createElement("td");
-
-      cell.colSpan = 5;
-      cell.className = "empty";
-      cell.textContent = "No students found.";
-
-      row.appendChild(cell);
-      list.appendChild(row);
-
-      return;
-    }
-
-    data.forEach(student => {
-      const row = document.createElement("tr");
-
-      const values = [
-        student.id,
-        student.name,
-        student.email,
-        student.course
-      ];
-
-      values.forEach(value => {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.appendChild(cell);
-      });
-
-      const actionCell = document.createElement("td");
-      const actions = document.createElement("div");
-
-      actions.className = "actions";
-
-      const editButton = document.createElement("button");
-      editButton.className = "edit";
-      editButton.textContent = "Edit";
-      editButton.dataset.action = "edit";
-      editButton.dataset.id = student.id;
-
-      const deleteButton = document.createElement("button");
-      deleteButton.className = "delete";
-      deleteButton.textContent = "Delete";
-      deleteButton.dataset.action = "delete";
-      deleteButton.dataset.id = student.id;
-
-      actions.appendChild(editButton);
-      actions.appendChild(deleteButton);
-
-      actionCell.appendChild(actions);
-      row.appendChild(actionCell);
-
-      list.appendChild(row);
-    });
+    renderTasks(tasks);
 
   } catch (error) {
-    message.textContent = "Unable to load students.";
+    message.textContent = "Unable to load tasks. Please refresh.";
   }
 }
 
 // ==========================================
-// CREATE AND UPDATE STUDENT
+// RENDER TASKS AND PROGRESS
+// ==========================================
+
+function renderTasks(tasks) {
+  list.innerHTML = "";
+
+  const total = tasks.length;
+  const completed = tasks.filter(task => task.completed).length;
+
+  const percentage = total === 0
+    ? 0
+    : (completed / total) * 100;
+
+  document.getElementById("progress-text").textContent =
+    completed + " of " + total + " completed";
+
+  document.getElementById("progress-bar").style.width =
+    percentage + "%";
+
+  if (total === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "No tasks yet. Add your first task!";
+    list.appendChild(empty);
+    return;
+  }
+
+  tasks.forEach(task => {
+    const row = document.createElement("div");
+    row.className = task.completed ? "task completed" : "task";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "task-checkbox";
+    checkbox.checked = task.completed;
+    checkbox.setAttribute("aria-label", "Mark task completed");
+
+    checkbox.addEventListener("change", () => {
+      updateTaskStatus(task.id, checkbox.checked);
+    });
+
+    const text = document.createElement("span");
+    text.className = "task-text";
+    text.textContent = task.text;
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const editButton = document.createElement("button");
+    editButton.className = "edit";
+    editButton.textContent = "Edit";
+
+    editButton.addEventListener("click", () => {
+      startEditing(task);
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete";
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", () => {
+      deleteTask(task.id);
+    });
+
+    actions.appendChild(editButton);
+    actions.appendChild(deleteButton);
+
+    row.appendChild(checkbox);
+    row.appendChild(text);
+    row.appendChild(actions);
+
+    list.appendChild(row);
+  });
+}
+
+// ==========================================
+// CREATE AND UPDATE TASK
 // ==========================================
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const student = {
-    name: document.getElementById("name").value.trim(),
-    email: document.getElementById("email").value.trim(),
-    course: document.getElementById("course").value.trim()
-  };
+  const text = input.value.trim();
 
-  if (!student.name || !student.email || !student.course) {
-    message.textContent = "Please fill in all fields.";
+  if (!text) {
+    message.textContent = "Please enter a task.";
     return;
   }
 
   const url = editingId
-    ? "/api/students/" + editingId
-    : "/api/students";
+    ? "/api/tasks/" + editingId
+    : "/api/tasks";
 
   const method = editingId ? "PUT" : "POST";
 
@@ -439,7 +530,7 @@ form.addEventListener("submit", async event => {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify(student)
+      body: JSON.stringify({ text })
     });
 
     const result = await response.json();
@@ -450,11 +541,11 @@ form.addEventListener("submit", async event => {
     }
 
     message.textContent = editingId
-      ? "Student updated successfully!"
-      : "Student added successfully!";
+      ? "Task updated successfully!"
+      : "Task added successfully!";
 
     resetForm();
-    await loadStudents();
+    await loadTasks();
 
   } catch (error) {
     message.textContent = "Server error. Please try again.";
@@ -462,79 +553,85 @@ form.addEventListener("submit", async event => {
 });
 
 // ==========================================
-// EDIT AND DELETE STUDENT
+// EDIT TASK
 // ==========================================
 
-list.addEventListener("click", async event => {
-  const button = event.target.closest("button[data-action]");
+function startEditing(task) {
+  editingId = task.id;
+  input.value = task.text;
 
-  if (!button) {
+  document.getElementById("form-title").textContent = "Update Task";
+  submitBtn.textContent = "Update Task";
+  cancelBtn.hidden = false;
+
+  input.focus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// ==========================================
+// UPDATE TASK COMPLETION STATUS
+// ==========================================
+
+async function updateTaskStatus(id, completed) {
+  try {
+    const response = await fetch("/api/tasks/" + id, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ completed })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Unable to update task");
+    }
+
+    message.textContent = completed
+      ? "Task marked as completed!"
+      : "Task marked as pending!";
+
+    await loadTasks();
+
+  } catch (error) {
+    message.textContent = error.message;
+    await loadTasks();
+  }
+}
+
+// ==========================================
+// DELETE TASK
+// ==========================================
+
+async function deleteTask(id) {
+  if (!confirm("Are you sure you want to delete this task?")) {
     return;
   }
 
-  const id = Number(button.dataset.id);
-  const action = button.dataset.action;
-
   try {
+    const response = await fetch("/api/tasks/" + id, {
+      method: "DELETE"
+    });
 
-    // EDIT STUDENT
-    if (action === "edit") {
-      const response = await fetch("/api/students/" + id);
-      const student = await response.json();
+    const result = await response.json();
 
-      if (!response.ok) {
-        message.textContent = student.error;
-        return;
-      }
-
-      document.getElementById("name").value = student.name;
-      document.getElementById("email").value = student.email;
-      document.getElementById("course").value = student.course;
-
-      editingId = id;
-
-      document.getElementById("form-title").textContent =
-        "Update Student";
-
-      document.getElementById("submit-btn").textContent =
-        "Update Student";
-
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
+    if (!response.ok) {
+      throw new Error(result.error || "Unable to delete task");
     }
 
-    // DELETE STUDENT
-    if (action === "delete") {
-      if (!confirm("Are you sure you want to delete this student?")) {
-        return;
-      }
+    message.textContent = "Task deleted successfully!";
 
-      const response = await fetch("/api/students/" + id, {
-        method: "DELETE"
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        message.textContent = result.error;
-        return;
-      }
-
-      message.textContent = result.message;
-
-      if (editingId === id) {
-        resetForm();
-      }
-
-      await loadStudents();
+    if (editingId === id) {
+      resetForm();
     }
+
+    await loadTasks();
 
   } catch (error) {
-    message.textContent = "Server error. Please try again.";
+    message.textContent = error.message;
   }
-});
+}
 
 // ==========================================
 // RESET FORM
@@ -545,26 +642,28 @@ function resetForm() {
   editingId = null;
 
   document.getElementById("form-title").textContent =
-    "Add New Student";
+    "Add a New Task";
 
-  document.getElementById("submit-btn").textContent =
-    "Add Student";
+  submitBtn.textContent = "+ Add";
+  cancelBtn.hidden = true;
 }
 
-// Load students when page opens
-loadStudents();
+cancelBtn.addEventListener("click", resetForm);
+
+// Load tasks when dashboard opens
+loadTasks();
 </script>
 
 </body>
 </html>`;
 
 // ==========================================
-// HTTP SERVER AND CRUD API
+// HTTP SERVER AND TASK API
 // ==========================================
 
 function createServer() {
   return http.createServer(async (req, res) => {
-    const pathname = (req.url || "/").split("?")[0];
+    const pathname = new URL(req.url, "http://localhost").pathname;
 
     try {
 
@@ -580,92 +679,105 @@ function createServer() {
         });
       }
 
-      // READ ALL STUDENTS
-      if (pathname === "/api/students" && req.method === "GET") {
-        return sendJSON(res, 200, students);
+      // READ ALL TASKS
+      if (pathname === "/api/tasks" && req.method === "GET") {
+        return sendJSON(res, 200, tasks);
       }
 
-      // CREATE STUDENT
-      if (pathname === "/api/students" && req.method === "POST") {
+      // CREATE TASK
+      if (pathname === "/api/tasks" && req.method === "POST") {
         const data = await readBody(req);
 
-        if (!validateStudent(data)) {
+        if (!validateTask(data)) {
           return sendJSON(res, 400, {
-            error: "Name, email and course are required."
+            error: "A valid task sentence is required (maximum 500 characters)."
           });
         }
 
-        const student = {
+        const task = {
           id: nextId++,
-          name: data.name.trim(),
-          email: data.email.trim(),
-          course: data.course.trim()
+          text: data.text.trim(),
+          completed: false
         };
 
-        students.push(student);
+        tasks.push(task);
 
-        return sendJSON(res, 201, student);
+        return sendJSON(res, 201, task);
       }
 
-      // FIND STUDENT BY ID
-      const match = pathname.match(/^\/api\/students\/(\d+)$/);
+      // TASK ROUTES BY ID
+      const match = pathname.match(/^\/api\/tasks\/(\d+)$/);
 
       if (match) {
         const id = Number(match[1]);
 
-        const index = students.findIndex(
-          student => student.id === id
-        );
+        const index = tasks.findIndex(task => task.id === id);
 
-        // READ SINGLE STUDENT
+        // READ SINGLE TASK
         if (req.method === "GET") {
           if (index === -1) {
             return sendJSON(res, 404, {
-              error: "Student not found."
+              error: "Task not found."
             });
           }
 
-          return sendJSON(res, 200, students[index]);
+          return sendJSON(res, 200, tasks[index]);
         }
 
-        // UPDATE STUDENT
+        // UPDATE TASK TEXT
         if (req.method === "PUT") {
           if (index === -1) {
             return sendJSON(res, 404, {
-              error: "Student not found."
+              error: "Task not found."
             });
           }
 
           const data = await readBody(req);
 
-          if (!validateStudent(data)) {
+          if (!validateTask(data)) {
             return sendJSON(res, 400, {
-              error: "Name, email and course are required."
+              error: "A valid task sentence is required."
             });
           }
 
-          students[index] = {
-            id,
-            name: data.name.trim(),
-            email: data.email.trim(),
-            course: data.course.trim()
-          };
+          tasks[index].text = data.text.trim();
 
-          return sendJSON(res, 200, students[index]);
+          return sendJSON(res, 200, tasks[index]);
         }
 
-        // DELETE STUDENT
+        // UPDATE COMPLETION STATUS
+        if (req.method === "PATCH") {
+          if (index === -1) {
+            return sendJSON(res, 404, {
+              error: "Task not found."
+            });
+          }
+
+          const data = await readBody(req);
+
+          if (typeof data.completed !== "boolean") {
+            return sendJSON(res, 400, {
+              error: "Completed must be true or false."
+            });
+          }
+
+          tasks[index].completed = data.completed;
+
+          return sendJSON(res, 200, tasks[index]);
+        }
+
+        // DELETE TASK
         if (req.method === "DELETE") {
           if (index === -1) {
             return sendJSON(res, 404, {
-              error: "Student not found."
+              error: "Task not found."
             });
           }
 
-          students.splice(index, 1);
+          tasks.splice(index, 1);
 
           return sendJSON(res, 200, {
-            message: "Student deleted successfully."
+            message: "Task deleted successfully."
           });
         }
       }
@@ -673,7 +785,8 @@ function createServer() {
       // MAIN DASHBOARD
       if (pathname === "/" && req.method === "GET") {
         res.writeHead(200, {
-          "Content-Type": "text/html; charset=utf-8"
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store"
         });
 
         return res.end(html);
@@ -685,10 +798,11 @@ function createServer() {
       });
 
     } catch (error) {
-      const status = error.message === "Invalid JSON" ||
-        error.message === "Request body too large"
-        ? 400
-        : 500;
+      const status =
+        error.message === "Invalid JSON" ||
+          error.message === "Request body too large"
+          ? 400
+          : 500;
 
       return sendJSON(res, status, {
         error: error.message || "Internal server error."
