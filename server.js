@@ -1,3 +1,4 @@
+
 const http = require("node:http");
 const os = require("node:os");
 
@@ -7,7 +8,10 @@ const IMAGE_TAG = process.env.IMAGE_TAG || "latest";
 const REGISTRY = process.env.REGISTRY || "Docker Hub (Multi-Registry Sync)";
 const POD_NAME = process.env.HOSTNAME || os.hostname();
 
-// In-memory student storage
+// ==========================================
+// IN-MEMORY STUDENT STORAGE
+// ==========================================
+
 let students = [
   { id: 1, name: "Rahul Sharma", email: "rahul@gmail.com", course: "BCA" },
   { id: 2, name: "Priya Patil", email: "priya@gmail.com", course: "BBA" },
@@ -15,6 +19,10 @@ let students = [
 ];
 
 let nextId = 4;
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
 
 // Read request body
 function readBody(req) {
@@ -42,16 +50,32 @@ function readBody(req) {
   });
 }
 
-// JSON response helper
+// Send JSON response
 function sendJSON(res, status, data) {
   res.writeHead(status, {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "same-origin"
+    "Content-Type": "application/json"
   });
+
   res.end(JSON.stringify(data));
 }
 
-// HTML dashboard
+// Validate student data
+function validateStudent(data) {
+  return (
+    data &&
+    typeof data.name === "string" &&
+    typeof data.email === "string" &&
+    typeof data.course === "string" &&
+    data.name.trim() &&
+    data.email.trim() &&
+    data.course.trim()
+  );
+}
+
+// ==========================================
+// HTML DASHBOARD
+// ==========================================
+
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,7 +85,9 @@ const html = `<!DOCTYPE html>
 <title>Student Management System</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -90,7 +116,9 @@ body {
   font-size: 12px;
 }
 
-h1 { margin: 14px 0 5px; }
+h1 {
+  margin: 14px 0 5px;
+}
 
 .subtitle {
   color: #94a3b8;
@@ -114,7 +142,9 @@ h1 { margin: 14px 0 5px; }
   font-size: 12px;
 }
 
-.pill b { color: #38bdf8; }
+.pill b {
+  color: #38bdf8;
+}
 
 .card {
   background: #1e293b;
@@ -145,7 +175,9 @@ input {
   outline: none;
 }
 
-input:focus { border-color: #38bdf8; }
+input:focus {
+  border-color: #38bdf8;
+}
 
 button {
   border: 0;
@@ -156,18 +188,30 @@ button {
   color: white;
 }
 
-.primary { background: #2563eb; }
-.edit { background: #d97706; margin-right: 5px; }
-.delete { background: #dc2626; }
+.primary {
+  background: #2563eb;
+}
 
-button:hover { opacity: .85; }
+.edit {
+  background: #d97706;
+}
+
+.delete {
+  background: #dc2626;
+}
+
+button:hover {
+  opacity: .85;
+}
 
 .actions {
   display: flex;
   gap: 8px;
 }
 
-.table-wrapper { overflow-x: auto; }
+.table-wrapper {
+  overflow-x: auto;
+}
 
 table {
   width: 100%;
@@ -182,7 +226,9 @@ th, td {
   font-size: 13px;
 }
 
-th { color: #38bdf8; }
+th {
+  color: #38bdf8;
+}
 
 .empty {
   color: #94a3b8;
@@ -206,11 +252,13 @@ th { color: #38bdf8; }
 </head>
 
 <body>
+
 <div class="container">
 
   <header class="header">
     <span class="badge">● GITOPS PIPELINE ACTIVE</span>
     <h1>Student Management System</h1>
+
     <div class="subtitle">
       Node.js 22 · Docker · GitHub Actions · AWS EC2
     </div>
@@ -229,8 +277,19 @@ th { color: #38bdf8; }
     <form id="student-form">
       <div class="form-grid">
         <input id="name" placeholder="Student Name" required>
-        <input id="email" type="email" placeholder="Email Address" required>
-        <input id="course" placeholder="Course (e.g. BCA)" required>
+
+        <input
+          id="email"
+          type="email"
+          placeholder="Email Address"
+          required
+        >
+
+        <input
+          id="course"
+          placeholder="Course (e.g. BCA)"
+          required
+        >
 
         <button type="submit" class="primary" id="submit-btn">
           Add Student
@@ -274,59 +333,86 @@ const message = document.getElementById("message");
 
 let editingId = null;
 
-// Escape HTML before rendering user-provided values
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
+// ==========================================
+// READ: GET ALL STUDENTS
+// ==========================================
 
-// READ: Fetch all students
 async function loadStudents() {
   try {
     const response = await fetch("/api/students");
     const data = await response.json();
 
+    if (!response.ok) {
+      throw new Error("Unable to fetch students");
+    }
+
     list.innerHTML = "";
 
     if (data.length === 0) {
-      list.innerHTML =
-        '<tr><td colspan="5" class="empty">No students found.</td></tr>';
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+
+      cell.colSpan = 5;
+      cell.className = "empty";
+      cell.textContent = "No students found.";
+
+      row.appendChild(cell);
+      list.appendChild(row);
+
       return;
     }
 
     data.forEach(student => {
       const row = document.createElement("tr");
 
-      row.innerHTML = \`
-        <td>\${student.id}</td>
-        <td>\${escapeHTML(student.name)}</td>
-        <td>\${escapeHTML(student.email)}</td>
-        <td>\${escapeHTML(student.course)}</td>
-        <td>
-          <div class="actions">
-            <button class="edit" data-action="edit" data-id="\${student.id}">
-              Edit
-            </button>
-            <button class="delete" data-action="delete" data-id="\${student.id}">
-              Delete
-            </button>
-          </div>
-        </td>
-      \`;
+      const values = [
+        student.id,
+        student.name,
+        student.email,
+        student.course
+      ];
+
+      values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+
+      const actionCell = document.createElement("td");
+      const actions = document.createElement("div");
+
+      actions.className = "actions";
+
+      const editButton = document.createElement("button");
+      editButton.className = "edit";
+      editButton.textContent = "Edit";
+      editButton.dataset.action = "edit";
+      editButton.dataset.id = student.id;
+
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "delete";
+      deleteButton.textContent = "Delete";
+      deleteButton.dataset.action = "delete";
+      deleteButton.dataset.id = student.id;
+
+      actions.appendChild(editButton);
+      actions.appendChild(deleteButton);
+
+      actionCell.appendChild(actions);
+      row.appendChild(actionCell);
 
       list.appendChild(row);
     });
+
   } catch (error) {
     message.textContent = "Unable to load students.";
   }
 }
 
-// CREATE and UPDATE
+// ==========================================
+// CREATE AND UPDATE STUDENT
+// ==========================================
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -350,7 +436,9 @@ form.addEventListener("submit", async event => {
   try {
     const response = await fetch(url, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify(student)
     });
 
@@ -366,107 +454,142 @@ form.addEventListener("submit", async event => {
       : "Student added successfully!";
 
     resetForm();
-    loadStudents();
+    await loadStudents();
+
   } catch (error) {
     message.textContent = "Server error. Please try again.";
   }
 });
 
-// EDIT and DELETE
+// ==========================================
+// EDIT AND DELETE STUDENT
+// ==========================================
+
 list.addEventListener("click", async event => {
   const button = event.target.closest("button[data-action]");
 
-  if (!button) return;
+  if (!button) {
+    return;
+  }
 
   const id = Number(button.dataset.id);
   const action = button.dataset.action;
 
-  if (action === "edit") {
-    const response = await fetch("/api/students/" + id);
-    const student = await response.json();
+  try {
 
-    if (!response.ok) {
-      message.textContent = student.error;
-      return;
+    // EDIT STUDENT
+    if (action === "edit") {
+      const response = await fetch("/api/students/" + id);
+      const student = await response.json();
+
+      if (!response.ok) {
+        message.textContent = student.error;
+        return;
+      }
+
+      document.getElementById("name").value = student.name;
+      document.getElementById("email").value = student.email;
+      document.getElementById("course").value = student.course;
+
+      editingId = id;
+
+      document.getElementById("form-title").textContent =
+        "Update Student";
+
+      document.getElementById("submit-btn").textContent =
+        "Update Student";
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
     }
 
-    document.getElementById("name").value = student.name;
-    document.getElementById("email").value = student.email;
-    document.getElementById("course").value = student.course;
+    // DELETE STUDENT
+    if (action === "delete") {
+      if (!confirm("Are you sure you want to delete this student?")) {
+        return;
+      }
 
-    editingId = id;
-    document.getElementById("form-title").textContent = "Update Student";
-    document.getElementById("submit-btn").textContent = "Update Student";
+      const response = await fetch("/api/students/" + id, {
+        method: "DELETE"
+      });
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+      const result = await response.json();
 
-  if (action === "delete") {
-    if (!confirm("Are you sure you want to delete this student?")) return;
+      if (!response.ok) {
+        message.textContent = result.error;
+        return;
+      }
 
-    const response = await fetch("/api/students/" + id, {
-      method: "DELETE"
-    });
+      message.textContent = result.message;
 
-    const result = await response.json();
+      if (editingId === id) {
+        resetForm();
+      }
 
-    message.textContent = result.message || result.error;
-    loadStudents();
+      await loadStudents();
+    }
+
+  } catch (error) {
+    message.textContent = "Server error. Please try again.";
   }
 });
 
-// Reset form
+// ==========================================
+// RESET FORM
+// ==========================================
+
 function resetForm() {
   form.reset();
   editingId = null;
 
-  document.getElementById("form-title").textContent = "Add New Student";
-  document.getElementById("submit-btn").textContent = "Add Student";
+  document.getElementById("form-title").textContent =
+    "Add New Student";
+
+  document.getElementById("submit-btn").textContent =
+    "Add Student";
 }
 
-// Initial data loading
+// Load students when page opens
 loadStudents();
 </script>
 
 </body>
 </html>`;
 
-// HTTP server
+// ==========================================
+// HTTP SERVER AND CRUD API
+// ==========================================
+
 function createServer() {
   return http.createServer(async (req, res) => {
-    const url = new URL(req.url, "http://localhost");
-    const pathname = url.pathname;
+    const pathname = (req.url || "/").split("?")[0];
 
-    // HEALTH CHECK
-    if (pathname === "/health" && req.method === "GET") {
-      return sendJSON(res, 200, {
-        status: "ok",
-        app: "gitaction-node",
-        pod: POD_NAME,
-        version: APP_VERSION,
-        tag: IMAGE_TAG,
-        registry: REGISTRY
-      });
-    }
+    try {
 
-    // READ ALL STUDENTS
-    if (pathname === "/api/students" && req.method === "GET") {
-      return sendJSON(res, 200, students);
-    }
+      // HEALTH CHECK
+      if (pathname === "/health" && req.method === "GET") {
+        return sendJSON(res, 200, {
+          status: "ok",
+          app: "gitaction-node",
+          pod: POD_NAME,
+          version: APP_VERSION,
+          tag: IMAGE_TAG,
+          registry: REGISTRY
+        });
+      }
 
-    // CREATE STUDENT
-    if (pathname === "/api/students" && req.method === "POST") {
-      try {
+      // READ ALL STUDENTS
+      if (pathname === "/api/students" && req.method === "GET") {
+        return sendJSON(res, 200, students);
+      }
+
+      // CREATE STUDENT
+      if (pathname === "/api/students" && req.method === "POST") {
         const data = await readBody(req);
 
-        if (
-          typeof data.name !== "string" ||
-          typeof data.email !== "string" ||
-          typeof data.course !== "string" ||
-          !data.name.trim() ||
-          !data.email.trim() ||
-          !data.course.trim()
-        ) {
+        if (!validateStudent(data)) {
           return sendJSON(res, 400, {
             error: "Name, email and course are required."
           });
@@ -482,44 +605,40 @@ function createServer() {
         students.push(student);
 
         return sendJSON(res, 201, student);
-      } catch (error) {
-        return sendJSON(res, 400, { error: error.message });
-      }
-    }
-
-    // FIND STUDENT BY ID
-    const match = pathname.match(/^\/api\/students\/(\d+)$/);
-
-    if (match) {
-      const id = Number(match[1]);
-      const index = students.findIndex(student => student.id === id);
-
-      // READ SINGLE STUDENT
-      if (req.method === "GET") {
-        if (index === -1) {
-          return sendJSON(res, 404, { error: "Student not found." });
-        }
-
-        return sendJSON(res, 200, students[index]);
       }
 
-      // UPDATE STUDENT
-      if (req.method === "PUT") {
-        if (index === -1) {
-          return sendJSON(res, 404, { error: "Student not found." });
+      // FIND STUDENT BY ID
+      const match = pathname.match(/^\/api\/students\/(\d+)$/);
+
+      if (match) {
+        const id = Number(match[1]);
+
+        const index = students.findIndex(
+          student => student.id === id
+        );
+
+        // READ SINGLE STUDENT
+        if (req.method === "GET") {
+          if (index === -1) {
+            return sendJSON(res, 404, {
+              error: "Student not found."
+            });
+          }
+
+          return sendJSON(res, 200, students[index]);
         }
 
-        try {
+        // UPDATE STUDENT
+        if (req.method === "PUT") {
+          if (index === -1) {
+            return sendJSON(res, 404, {
+              error: "Student not found."
+            });
+          }
+
           const data = await readBody(req);
 
-          if (
-            typeof data.name !== "string" ||
-            typeof data.email !== "string" ||
-            typeof data.course !== "string" ||
-            !data.name.trim() ||
-            !data.email.trim() ||
-            !data.course.trim()
-          ) {
+          if (!validateStudent(data)) {
             return sendJSON(res, 400, {
               error: "Name, email and course are required."
             });
@@ -533,45 +652,61 @@ function createServer() {
           };
 
           return sendJSON(res, 200, students[index]);
-        } catch (error) {
-          return sendJSON(res, 400, { error: error.message });
+        }
+
+        // DELETE STUDENT
+        if (req.method === "DELETE") {
+          if (index === -1) {
+            return sendJSON(res, 404, {
+              error: "Student not found."
+            });
+          }
+
+          students.splice(index, 1);
+
+          return sendJSON(res, 200, {
+            message: "Student deleted successfully."
+          });
         }
       }
 
-      // DELETE STUDENT
-      if (req.method === "DELETE") {
-        if (index === -1) {
-          return sendJSON(res, 404, { error: "Student not found." });
-        }
-
-        students.splice(index, 1);
-
-        return sendJSON(res, 200, {
-          message: "Student deleted successfully."
+      // MAIN DASHBOARD
+      if (pathname === "/" && req.method === "GET") {
+        res.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8"
         });
-      }
-    }
 
-    // MAIN DASHBOARD
-    if (pathname === "/" && req.method === "GET") {
-      res.writeHead(200, {
-        "Content-Type": "text/html; charset=utf-8"
+        return res.end(html);
+      }
+
+      // ROUTE NOT FOUND
+      return sendJSON(res, 404, {
+        error: "Route not found."
       });
 
-      return res.end(html);
-    }
+    } catch (error) {
+      const status = error.message === "Invalid JSON" ||
+        error.message === "Request body too large"
+        ? 400
+        : 500;
 
-    // NOT FOUND
-    sendJSON(res, 404, { error: "Route not found." });
+      return sendJSON(res, status, {
+        error: error.message || "Internal server error."
+      });
+    }
   });
 }
+
+// ==========================================
+// START SERVER
+// ==========================================
 
 if (require.main === module) {
   const server = createServer();
 
   server.listen(PORT, "0.0.0.0", () => {
     console.log(
-      \`gitaction-node v\${APP_VERSION} running on port \${PORT} (\${POD_NAME})\`
+      `gitaction-node v${APP_VERSION} running on port ${PORT} (${POD_NAME})`
     );
   });
 }
