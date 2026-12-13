@@ -1,39 +1,51 @@
-
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: gitaction-node
-
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: gitaction-node
-  namespace: gitaction-node
+  name: gitactions-nodejs-deployment
   labels:
-    app: gitaction-node
+    app: gitactions-nodejs
+
 spec:
   replicas: 1
 
   selector:
     matchLabels:
-      app: gitaction-node
+      app: gitactions-nodejs
 
   template:
     metadata:
       labels:
-        app: gitaction-node
+        app: gitactions-nodejs
 
     spec:
       containers:
-        - name: gitaction-node
-          image: 933605931518.dkr.ecr.ap-southeast-2.amazonaws.com/gitaction-node:022d2fe930c330a6ef645dceef9a3315b4fe14f1
+        - name: gitactions-nodejs
+
+          image: 228366021674.dkr.ecr.ap-southeast-2.amazonaws.com/node-todo-registry:latest
+
           imagePullPolicy: Always
 
           ports:
-            - name: http
-              containerPort: 3000
-              protocol: TCP
+            - containerPort: 3000
+              name: http
+
+          env:
+            - name: PORT
+              value: "3000"
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
 
           resources:
             requests:
