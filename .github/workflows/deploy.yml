@@ -203,36 +203,6 @@ jobs:
             echo "Starting EC2 Deployment"
             echo "=================================="
 
-            echo "Checking deployment variables..."
-
-            echo "ECR Registry: $ECR_REGISTRY"
-            echo "ECR Repository: $ECR_REPOSITORY"
-            echo "Image Tag: $IMAGE_TAG"
-            echo "Container: $CONTAINER_NAME"
-
-            if [ -z "$ECR_REGISTRY" ] || \
-               [ -z "$ECR_REPOSITORY" ] || \
-               [ -z "$IMAGE_TAG" ]; then
-              echo "ERROR: Required image variables are missing!"
-              exit 1
-            fi
-
-            IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-
-            echo "Final Image: $IMAGE"
-
-            echo "Logging in to Amazon ECR..."
-
-            aws ecr get-login-password \
-              --region "$AWS_REGION" | \
-              docker login \
-              --username AWS \
-              --password-stdin "$ECR_REGISTRY"
-
-            echo "Pulling Docker Image from ECR..."
-
-            docker pull "$IMAGE"
-
             echo "Removing old container if exists..."
 
             docker rm -f "$CONTAINER_NAME" || true
