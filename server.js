@@ -1,3 +1,4 @@
+
 const http = require("node:http");
 const os = require("node:os");
 
@@ -7,86 +8,572 @@ const IMAGE_TAG = process.env.IMAGE_TAG || "latest";
 const REGISTRY = process.env.REGISTRY || "Docker Hub (Multi-Registry Sync)";
 const POD_NAME = process.env.HOSTNAME || os.hostname();
 
+// In-memory student storage
+let students = [
+  { id: 1, name: "Rahul Sharma", email: "rahul@gmail.com", course: "BCA" },
+  { id: 2, name: "Priya Patil", email: "priya@gmail.com", course: "BBA" },
+  { id: 3, name: "Amit Verma", email: "amit@gmail.com", course: "BCA" }
+];
+
+let nextId = 4;
+
+// Read request body
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+
+    req.on("data", chunk => {
+      body += chunk;
+
+      if (body.length > 100000) {
+        reject(new Error("Request body too large"));
+        req.destroy();
+      }
+    });
+
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(body || "{}"));
+      } catch {
+        reject(new Error("Invalid JSON"));
+      }
+    });
+
+    req.on("error", reject);
+  });
+}
+
+// JSON response helper
+function sendJSON(res, status, data) {
+  res.writeHead(status, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "same-origin"
+  });
+  res.end(JSON.stringify(data));
+}
+
+// HTML dashboard
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>gitaction-node | DevSecOps & GitOps</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 36px 20px; text-align: center; }
-    .wrap { max-width: 780px; margin: auto; }
-    .badge { display: inline-block; background: #064e3b; color: #6ee7b7; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; }
-    h1 { font-size: 28px; margin: 14px 0 6px; }
-    p { color: #94a3b8; margin-bottom: 22px; font-size: 14px; }
-    .env-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
-    .pill { background: #1e293b; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 12px; color: #cbd5e1; font-family: monospace; }
-    .pill b { color: #38bdf8; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; text-align: left; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 18px; }
-    .card small { color: #38bdf8; font-family: monospace; font-weight: 600; font-size: 11px; }
-    .card h3 { margin: 4px 0 6px; font-size: 15px; color: #fff; }
-    .card span { font-size: 12.5px; color: #94a3b8; line-height: 1.5; display: block; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Student Management System</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 30px 18px;
+  background: #0b1120;
+  color: #f8fafc;
+  font-family: system-ui, sans-serif;
+}
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.badge {
+  display: inline-block;
+  background: #064e3b;
+  color: #6ee7b7;
+  padding: 6px 14px;
+  border-radius: 30px;
+  font-size: 12px;
+}
+
+h1 { margin: 14px 0 5px; }
+
+.subtitle {
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.env-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 22px 0 30px;
+}
+
+.pill {
+  background: #1e293b;
+  border: 1px solid #334155;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.pill b { color: #38bdf8; }
+
+.card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 22px;
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 19px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 7px;
+  color: white;
+  outline: none;
+}
+
+input:focus { border-color: #38bdf8; }
+
+button {
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 15px;
+  cursor: pointer;
+  font-weight: 600;
+  color: white;
+}
+
+.primary { background: #2563eb; }
+.edit { background: #d97706; margin-right: 5px; }
+.delete { background: #dc2626; }
+
+button:hover { opacity: .85; }
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.table-wrapper { overflow-x: auto; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 550px;
+}
+
+th, td {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid #334155;
+  font-size: 13px;
+}
+
+th { color: #38bdf8; }
+
+.empty {
+  color: #94a3b8;
+  text-align: center;
+  padding: 25px;
+}
+
+.message {
+  color: #6ee7b7;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.footer {
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+  margin-top: 25px;
+}
+</style>
 </head>
+
 <body>
-  <div class="wrap">
+<div class="container">
+
+  <header class="header">
     <span class="badge">● GITOPS PIPELINE ACTIVE</span>
-    <h1>gitaction-node CI/CD Dashboard</h1>
-    <p>Node.js 22 · Trivy Security Scans · Multi-Registry Push · ArgoCD Sync</p>
-
-    <div class="env-bar">
-      <div class="pill"><b>POD:</b> ${POD_NAME}</div>
-      <div class="pill"><b>VERSION:</b> v${APP_VERSION}</div>
-      <div class="pill"><b>SHA TAG:</b> ${IMAGE_TAG.slice(0, 7)}</div>
-      <div class="pill"><b>ACTIVE REGISTRY:</b> ${REGISTRY}</div>
+    <h1>Student Management System</h1>
+    <div class="subtitle">
+      Node.js 22 · Docker · GitHub Actions · AWS EC2
     </div>
+  </header>
 
-    <div class="grid">
-      <div class="card">
-        <small>JOBS 0 – 2 · DEVSECOPS</small>
-        <h3>Test, Build &amp; Trivy Scan</h3>
-        <span>ESLint, unit tests, Trivy FS scan, Docker build, and Trivy image vulnerability scan.</span>
-      </div>
-      <div class="card">
-        <small>JOBS 3 – 5 · REGISTRIES</small>
-        <h3>3-Way Image Push</h3>
-        <span>Synced to Docker Hub, GitHub Container Registry (GHCR), and AWS ECR (ap-southeast-2).</span>
-      </div>
-      <div class="card">
-        <small>JOB 6 · GITOPS DEPLOY</small>
-        <h3>Helm &amp; ArgoCD Sync</h3>
-        <span>Auto-commits SHA tag to <code>helm/values.yaml</code> and syncs to Amazon EKS (<code>argo</code>).</span>
-      </div>
-    </div>
+  <div class="env-bar">
+    <div class="pill"><b>POD:</b> ${POD_NAME}</div>
+    <div class="pill"><b>VERSION:</b> v${APP_VERSION}</div>
+    <div class="pill"><b>SHA TAG:</b> ${IMAGE_TAG.slice(0, 7)}</div>
+    <div class="pill"><b>REGISTRY:</b> ${REGISTRY}</div>
   </div>
+
+  <section class="card">
+    <h2 id="form-title">Add New Student</h2>
+
+    <form id="student-form">
+      <div class="form-grid">
+        <input id="name" placeholder="Student Name" required>
+        <input id="email" type="email" placeholder="Email Address" required>
+        <input id="course" placeholder="Course (e.g. BCA)" required>
+
+        <button type="submit" class="primary" id="submit-btn">
+          Add Student
+        </button>
+      </div>
+    </form>
+
+    <div class="message" id="message"></div>
+  </section>
+
+  <section class="card">
+    <h2>Student Records</h2>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Course</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody id="student-list"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="footer">
+    Powered by Node.js · Deployed using GitHub Actions CI/CD
+  </div>
+
+</div>
+
+<script>
+const form = document.getElementById("student-form");
+const list = document.getElementById("student-list");
+const message = document.getElementById("message");
+
+let editingId = null;
+
+// Escape HTML before rendering user-provided values
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+// READ: Fetch all students
+async function loadStudents() {
+  try {
+    const response = await fetch("/api/students");
+    const data = await response.json();
+
+    list.innerHTML = "";
+
+    if (data.length === 0) {
+      list.innerHTML =
+        '<tr><td colspan="5" class="empty">No students found.</td></tr>';
+      return;
+    }
+
+    data.forEach(student => {
+      const row = document.createElement("tr");
+
+      row.innerHTML = \`
+        <td>\${student.id}</td>
+        <td>\${escapeHTML(student.name)}</td>
+        <td>\${escapeHTML(student.email)}</td>
+        <td>\${escapeHTML(student.course)}</td>
+        <td>
+          <div class="actions">
+            <button class="edit" data-action="edit" data-id="\${student.id}">
+              Edit
+            </button>
+            <button class="delete" data-action="delete" data-id="\${student.id}">
+              Delete
+            </button>
+          </div>
+        </td>
+      \`;
+
+      list.appendChild(row);
+    });
+  } catch (error) {
+    message.textContent = "Unable to load students.";
+  }
+}
+
+// CREATE and UPDATE
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const student = {
+    name: document.getElementById("name").value.trim(),
+    email: document.getElementById("email").value.trim(),
+    course: document.getElementById("course").value.trim()
+  };
+
+  if (!student.name || !student.email || !student.course) {
+    message.textContent = "Please fill in all fields.";
+    return;
+  }
+
+  const url = editingId
+    ? "/api/students/" + editingId
+    : "/api/students";
+
+  const method = editingId ? "PUT" : "POST";
+
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(student)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      message.textContent = result.error || "Operation failed.";
+      return;
+    }
+
+    message.textContent = editingId
+      ? "Student updated successfully!"
+      : "Student added successfully!";
+
+    resetForm();
+    loadStudents();
+  } catch (error) {
+    message.textContent = "Server error. Please try again.";
+  }
+});
+
+// EDIT and DELETE
+list.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button) return;
+
+  const id = Number(button.dataset.id);
+  const action = button.dataset.action;
+
+  if (action === "edit") {
+    const response = await fetch("/api/students/" + id);
+    const student = await response.json();
+
+    if (!response.ok) {
+      message.textContent = student.error;
+      return;
+    }
+
+    document.getElementById("name").value = student.name;
+    document.getElementById("email").value = student.email;
+    document.getElementById("course").value = student.course;
+
+    editingId = id;
+    document.getElementById("form-title").textContent = "Update Student";
+    document.getElementById("submit-btn").textContent = "Update Student";
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  if (action === "delete") {
+    if (!confirm("Are you sure you want to delete this student?")) return;
+
+    const response = await fetch("/api/students/" + id, {
+      method: "DELETE"
+    });
+
+    const result = await response.json();
+
+    message.textContent = result.message || result.error;
+    loadStudents();
+  }
+});
+
+// Reset form
+function resetForm() {
+  form.reset();
+  editingId = null;
+
+  document.getElementById("form-title").textContent = "Add New Student";
+  document.getElementById("submit-btn").textContent = "Add Student";
+}
+
+// Initial data loading
+loadStudents();
+</script>
+
 </body>
 </html>`;
 
+// HTTP server
 function createServer() {
-  return http.createServer((req, res) => {
-    if (req.url === "/health") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(
-        JSON.stringify({
-          status: "ok",
-          app: "gitaction-node",
-          pod: POD_NAME,
-          version: APP_VERSION,
-          tag: IMAGE_TAG,
-          registry: REGISTRY,
-        })
-      );
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    const pathname = url.pathname;
+
+    // HEALTH CHECK
+    if (pathname === "/health" && req.method === "GET") {
+      return sendJSON(res, 200, {
+        status: "ok",
+        app: "gitaction-node",
+        pod: POD_NAME,
+        version: APP_VERSION,
+        tag: IMAGE_TAG,
+        registry: REGISTRY
+      });
     }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
+
+    // READ ALL STUDENTS
+    if (pathname === "/api/students" && req.method === "GET") {
+      return sendJSON(res, 200, students);
+    }
+
+    // CREATE STUDENT
+    if (pathname === "/api/students" && req.method === "POST") {
+      try {
+        const data = await readBody(req);
+
+        if (
+          typeof data.name !== "string" ||
+          typeof data.email !== "string" ||
+          typeof data.course !== "string" ||
+          !data.name.trim() ||
+          !data.email.trim() ||
+          !data.course.trim()
+        ) {
+          return sendJSON(res, 400, {
+            error: "Name, email and course are required."
+          });
+        }
+
+        const student = {
+          id: nextId++,
+          name: data.name.trim(),
+          email: data.email.trim(),
+          course: data.course.trim()
+        };
+
+        students.push(student);
+
+        return sendJSON(res, 201, student);
+      } catch (error) {
+        return sendJSON(res, 400, { error: error.message });
+      }
+    }
+
+    // FIND STUDENT BY ID
+    const match = pathname.match(/^\\/api\\/students\\/(\\d+)$/);
+
+    if (match) {
+      const id = Number(match[1]);
+      const index = students.findIndex(student => student.id === id);
+
+      // READ SINGLE STUDENT
+      if (req.method === "GET") {
+        if (index === -1) {
+          return sendJSON(res, 404, { error: "Student not found." });
+        }
+
+        return sendJSON(res, 200, students[index]);
+      }
+
+      // UPDATE STUDENT
+      if (req.method === "PUT") {
+        if (index === -1) {
+          return sendJSON(res, 404, { error: "Student not found." });
+        }
+
+        try {
+          const data = await readBody(req);
+
+          if (
+            typeof data.name !== "string" ||
+            typeof data.email !== "string" ||
+            typeof data.course !== "string" ||
+            !data.name.trim() ||
+            !data.email.trim() ||
+            !data.course.trim()
+          ) {
+            return sendJSON(res, 400, {
+              error: "Name, email and course are required."
+            });
+          }
+
+          students[index] = {
+            id,
+            name: data.name.trim(),
+            email: data.email.trim(),
+            course: data.course.trim()
+          };
+
+          return sendJSON(res, 200, students[index]);
+        } catch (error) {
+          return sendJSON(res, 400, { error: error.message });
+        }
+      }
+
+      // DELETE STUDENT
+      if (req.method === "DELETE") {
+        if (index === -1) {
+          return sendJSON(res, 404, { error: "Student not found." });
+        }
+
+        students.splice(index, 1);
+
+        return sendJSON(res, 200, {
+          message: "Student deleted successfully."
+        });
+      }
+    }
+
+    // MAIN DASHBOARD
+    if (pathname === "/" && req.method === "GET") {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8"
+      });
+
+      return res.end(html);
+    }
+
+    // NOT FOUND
+    sendJSON(res, 404, { error: "Route not found." });
   });
 }
 
 if (require.main === module) {
   const server = createServer();
+
   server.listen(PORT, "0.0.0.0", () => {
-    console.log(`gitaction-node v${APP_VERSION} running on port ${PORT} (${POD_NAME})`);
+    console.log(
+      \`gitaction-node v\${APP_VERSION} running on port \${PORT} (\${POD_NAME})\`
+    );
   });
 }
 
