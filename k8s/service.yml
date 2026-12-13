@@ -1,0 +1,17 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitaction-node
+  namespace: gitaction-node
+spec:
+  type: ClusterIP
+
+  selector:
+    app: gitaction-node
+
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+      protocol: TCP

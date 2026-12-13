@@ -1,0 +1,20 @@
+replicaCount: 1
+
+image:
+  repository: "vijaykardak/gitaction-node"
+  tag: "afbb763291ceb6ac4e47521294e61bbbbe674761"
+  pullPolicy: IfNotPresent
+
+service:
+  type: NodePort
+  port: 3000
+  targetPort: 3000
+  # nodePort: 30080
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi

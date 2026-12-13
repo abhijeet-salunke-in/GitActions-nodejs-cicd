@@ -1,0 +1,6 @@
+apiVersion: v2
+name: gitaction-node
+description: Helm chart for the GitAction-Node application
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
