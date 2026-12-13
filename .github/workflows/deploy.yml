@@ -160,12 +160,12 @@ jobs:
             ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
 
 
-  # ==========================================
-  # STAGE 5: UPDATE KUBERNETES MANIFEST
+   # ==========================================
+  # STAGE 5: UPDATE HELM IMAGE TAG
   # ==========================================
 
-  update-k8s-manifest:
-    name: 5 - Update Kubernetes Image Tag
+  update-helm:
+    name: 5 - Update Helm Image Tag
     needs: push-to-ecr
     runs-on: ubuntu-latest
 
@@ -173,36 +173,26 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Generate ECR Image URI
+      - name: Update Helm Image Tag
         run: |
-          IMAGE_URI="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${GITHUB_SHA}"
+          sed -i "s/^  tag:.*/  tag: \"${GITHUB_SHA}\"/" helm/values.yaml
 
-          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+          echo "Updated Helm image tag:"
+          grep -A 2 "^image:" helm/values.yaml
 
-          echo "New image: $IMAGE_URI"
-
-      - name: Update Kubernetes Deployment Image
-        run: |
-          sed -i -E \
-            "s|(^[[:space:]]*image:[[:space:]]*).*|\1${IMAGE_URI}|" \
-            k8s/deployment.yml
-
-          echo "Updated deployment manifest:"
-          cat k8s/deployment.yml
-
-      - name: Commit and Push Changes
+      - name: Commit and Push Helm Changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add k8s/deployment.yml
+          git add helm/values.yaml
 
           if git diff --cached --quiet; then
-            echo "No manifest changes detected."
+            echo "No Helm changes to commit."
           else
-            git commit -m "chore: update Kubernetes image to ${GITHUB_SHA}"
+            git commit -m "Update Node.js image to ${GITHUB_SHA}"
             git push origin HEAD:main
           fi

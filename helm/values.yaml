@@ -1,20 +1,14 @@
-replicaCount: 1
+replicaCount: 2
 
 image:
-  repository: "vijaykardak/gitaction-node"
-  tag: "afbb763291ceb6ac4e47521294e61bbbbe674761"
+  repository: 228366021674.dkr.ecr.ap-southeast-2.amazonaws.com/node-todo-registry
+  tag: "latest"
   pullPolicy: IfNotPresent
+
+containerPort: 3000
 
 service:
   type: NodePort
-  port: 3000
+  port: 80
   targetPort: 3000
-  # nodePort: 30080
-
-resources:
-  requests:
-    cpu: 100m
-    memory: 128Mi
-  limits:
-    cpu: 250m
-    memory: 256Mi
+  nodePort: 30080
