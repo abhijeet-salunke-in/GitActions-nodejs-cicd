@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: 228366021674.dkr.ecr.ap-southeast-2.amazonaws.com/node-todo-registry
-  tag: "latest"
+  tag: "9c16e1eb87d458edb61deeae4c2115153661af26"
   pullPolicy: IfNotPresent
 
 containerPort: 3000
