@@ -21,7 +21,7 @@ spec:
       containers:
         - name: gitactions-nodejs
 
-          image: 228366021674.dkr.ecr.ap-southeast-2.amazonaws.com/node-todo-registry:latest
+          image: 228366021674.dkr.ecr.ap-southeast-2.amazonaws.com/node-todo-registry:3dc0cf2a01536bd0f6506b2239f66f0308aeac96
 
           imagePullPolicy: Always
 
