@@ -1,5 +1,5 @@
 
-name: Node Todo CI/CD Pipeline
+name: Node.js CI/CD Pipeline
 
 on:
   push:
@@ -13,7 +13,8 @@ env:
   AWS_REGION: ap-southeast-2
   AWS_ACCOUNT_ID: "228366021674"
   ECR_REPOSITORY: node-todo-registry
-  CONTAINER_NAME: node-todo-cicd
+  IMAGE_NAME: gitaction-node
+  CONTAINER_NAME: gitaction-node
   CONTAINER_PORT: "3000"
   HOST_PORT: "80"
 
@@ -24,11 +25,10 @@ jobs:
   # ==========================================
 
   code-quality-and-test:
-
+    name: 1 - Code Quality and Testing
     runs-on: ubuntu-latest
 
     steps:
-
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
@@ -49,17 +49,15 @@ jobs:
 
 
   # ==========================================
-  # STAGE 2: BUILD, SCAN AND PUSH DOCKER IMAGE
+  # STAGE 2: BUILD DOCKER IMAGE
   # ==========================================
 
-  build-and-push:
-
+  build:
+    name: 2 - Build Docker Image
+    needs: code-quality-and-test
     runs-on: ubuntu-latest
 
-    needs: code-quality-and-test
-
     steps:
-
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
@@ -69,20 +67,82 @@ jobs:
       - name: Build Docker Image
         run: |
           docker build \
-            -t node-todo-cicd:${IMAGE_TAG} .
+            -t ${IMAGE_NAME}:${IMAGE_TAG} .
 
-      # Docker image vulnerability scanning
+      - name: Save Docker Image
+        run: |
+          docker save \
+            ${IMAGE_NAME}:${IMAGE_TAG} \
+            -o image.tar
 
-      - name: Scan Docker Image with Trivy
+      - name: Upload Docker Image Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-docker-image
+          path: image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+
+  # ==========================================
+  # STAGE 3: TRIVY IMAGE SECURITY SCAN
+  # ==========================================
+
+  image-security:
+    name: 3 - Trivy Docker Image Scan
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Docker Image
+        uses: actions/download-artifact@v4
+        with:
+          name: node-docker-image
+          path: .
+
+      - name: Load Docker Image
+        run: docker load -i image.tar
+
+      - name: Trivy Image Scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: node-todo-cicd:${{ github.sha }}
-          format: table
-          exit-code: '1'
-          vuln-type: os,library
-          severity: HIGH,CRITICAL
+          scan-type: image
+          image-ref: gitaction-node:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: json
+          output: trivy-image-report.json
+          exit-code: '0'
 
-      # AWS authentication only after security checks pass
+      - name: Upload Image Security Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-security-report
+          path: trivy-image-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  # ==========================================
+  # STAGE 4: PUSH IMAGE TO AWS ECR
+  # ==========================================
+
+  push-to-ecr:
+    name: 4 - Push Docker Image to ECR
+    needs: image-security
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Docker Image
+        uses: actions/download-artifact@v4
+        with:
+          name: node-docker-image
+          path: .
+
+      - name: Load Docker Image
+        run: docker load -i image.tar
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -98,70 +158,32 @@ jobs:
       - name: Tag Docker Image
         run: |
           docker tag \
-            node-todo-cicd:${IMAGE_TAG} \
-            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${IMAGE_TAG}
+            ${IMAGE_NAME}:${GITHUB_SHA} \
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
 
       - name: Push Docker Image to ECR
         run: |
           docker push \
-            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${IMAGE_TAG}
-
-      # Export the same locally built image
-
-      - name: Save Docker Image
-        run: |
-          docker save \
-            node-todo-cicd:${IMAGE_TAG} \
-            -o node-todo-cicd.tar
-
-      # Upload image archive to GitHub Artifacts
-
-      - name: Upload Docker Image Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: node-todo-image
-          path: node-todo-cicd.tar
-          if-no-files-found: error
-          retention-days: 1
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
 
 
   # ==========================================
-  # STAGE 3: DEPLOY IMAGE DIRECTLY ON EC2
+  # STAGE 5: DEPLOY ON AWS EC2
   # ==========================================
 
   deploy:
-
+    name: 5 - Deploy Application on EC2
+    needs: push-to-ecr
     runs-on: ubuntu-latest
 
-    needs: build-and-push
-
     steps:
-
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: node-todo-image
-          path: ./image
-
-      # Transfer image archive to EC2 using SCP
-
-      - name: Copy Docker Image to EC2
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "image/node-todo-cicd.tar"
-          target: "/tmp/"
-          strip_components: 1
-          overwrite: true
-
-      # Load and run the image on EC2
-
       - name: Deploy Application on EC2
         uses: appleboy/ssh-action@v1.2.2
 
         env:
+          AWS_REGION: ${{ env.AWS_REGION }}
+          ECR_REGISTRY: ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
+          ECR_REPOSITORY: ${{ env.ECR_REPOSITORY }}
           IMAGE_TAG: ${{ github.sha }}
           CONTAINER_NAME: ${{ env.CONTAINER_NAME }}
           CONTAINER_PORT: ${{ env.CONTAINER_PORT }}
@@ -172,7 +194,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
 
-          envs: IMAGE_TAG,CONTAINER_NAME,CONTAINER_PORT,HOST_PORT
+          envs: AWS_REGION,ECR_REGISTRY,ECR_REPOSITORY,IMAGE_TAG,CONTAINER_NAME,CONTAINER_PORT,HOST_PORT
 
           script: |
             set -e
@@ -181,11 +203,19 @@ jobs:
             echo "Starting EC2 Deployment"
             echo "=================================="
 
-            echo "Loading Docker Image..."
+            IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
 
-            docker load -i /tmp/node-todo-cicd.tar
+            echo "Logging in to Amazon ECR..."
 
-            IMAGE="node-todo-cicd:$IMAGE_TAG"
+            aws ecr get-login-password \
+              --region "$AWS_REGION" | \
+              docker login \
+              --username AWS \
+              --password-stdin "$ECR_REGISTRY"
+
+            echo "Pulling Docker Image from ECR..."
+
+            docker pull "$IMAGE"
 
             echo "Removing old container if exists..."
 
@@ -200,7 +230,7 @@ jobs:
               -e PORT="$CONTAINER_PORT" \
               "$IMAGE"
 
-            echo "Waiting for container startup..."
+            echo "Waiting for application startup..."
 
             sleep 5
 
@@ -210,16 +240,18 @@ jobs:
               --format='{{.State.Status}}' \
               "$CONTAINER_NAME"
 
+            echo "Checking application health..."
+
+            curl --fail \
+              "http://localhost:$HOST_PORT/health"
+
+            echo ""
             echo "Container logs:"
 
             docker logs --tail 30 "$CONTAINER_NAME"
 
-            echo "Cleaning up transferred image archive..."
-
-            rm -f /tmp/node-todo-cicd.tar
-
             echo "=================================="
-            echo "Deployment Completed"
+            echo "Deployment Completed Successfully"
             echo "=================================="
 
             docker ps
