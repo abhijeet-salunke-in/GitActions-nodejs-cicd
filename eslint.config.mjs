@@ -16,6 +16,7 @@ export default [
         console: "readonly",
         module: "readonly",
         fetch: "readonly",
+        URL: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
         test: "readonly"
