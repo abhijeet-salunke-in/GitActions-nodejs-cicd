@@ -160,12 +160,12 @@ jobs:
             ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
 
 
-   # ==========================================
-  # STAGE 5: UPDATE HELM IMAGE TAG
+    # ==========================================
+  # STAGE 5: UPDATE KUBERNETES IMAGE TAG
   # ==========================================
 
-  update-helm:
-    name: 5 - Update Helm Image Tag
+  update-k8s:
+    name: 5 - Update Kubernetes Image Tag
     needs: push-to-ecr
     runs-on: ubuntu-latest
 
@@ -176,23 +176,23 @@ jobs:
           ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Update Helm Image Tag
+      - name: Update Kubernetes Deployment Image
         run: |
-          sed -i "s/^  tag:.*/  tag: \"${GITHUB_SHA}\"/" helm/values.yaml
+          sed -i "s|image: .*|image: ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${GITHUB_SHA}|" k8s/deployment.yml
 
-          echo "Updated Helm image tag:"
-          grep -A 2 "^image:" helm/values.yaml
+          echo "Updated Kubernetes image:"
+          grep "image:" k8s/deployment.yml
 
-      - name: Commit and Push Helm Changes
+      - name: Commit and Push Kubernetes Changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add helm/values.yaml
+          git add k8s/deployment.yml
 
           if git diff --cached --quiet; then
-            echo "No Helm changes to commit."
+            echo "No Kubernetes changes to commit."
           else
-            git commit -m "Update Node.js image to ${GITHUB_SHA}"
+            git commit -m "Update Kubernetes image to ${GITHUB_SHA}"
             git push origin HEAD:main
           fi
