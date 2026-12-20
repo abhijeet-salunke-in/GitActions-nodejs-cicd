@@ -5,7 +5,7 @@ app:
 
 image:
   repository: 228366021674.dkr.ecr.ap-southeast-2.amazonaws.com/node-todo-registry
-  tag: "eafecb495cc1a4456c845859eb2e332c02da65b2"
+  tag: "bf35dffc8ea3d9b3f83abe4a0fedf047d89918c0"
   pullPolicy: IfNotPresent
 
 containerPort: 3000
