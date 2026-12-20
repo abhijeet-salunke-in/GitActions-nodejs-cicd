@@ -11,7 +11,7 @@ permissions:
 env:
   AWS_REGION: ap-southeast-2
   AWS_ACCOUNT_ID: "228366021674"
-  ECR_REPOSITORY: node-todo-registry
+  ECR_REPOSITORY: nodejs-todo-repo
   IMAGE_NAME: gitaction-node
 
 jobs:
